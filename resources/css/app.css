@@ -1,0 +1,61 @@
+@import 'tailwindcss';
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+
+@layer components {
+    .quiz-markdown {
+        @apply min-w-0 max-w-full overflow-x-auto;
+        overflow-wrap: anywhere;
+    }
+
+    .quiz-markdown > * + * {
+        @apply mt-3;
+    }
+
+    .quiz-markdown :where(h1, h2, h3, h4, h5, h6) {
+        @apply font-semibold leading-snug;
+    }
+
+    .quiz-markdown :where(h1, h2) {
+        @apply text-xl;
+    }
+
+    .quiz-markdown ul {
+        @apply list-disc ps-6;
+    }
+
+    .quiz-markdown ol {
+        @apply list-decimal ps-6;
+    }
+
+    .quiz-markdown a {
+        @apply underline underline-offset-2;
+    }
+
+    .quiz-markdown blockquote {
+        @apply border-s-4 border-slate-300 ps-3 text-slate-700;
+    }
+
+    .quiz-markdown pre {
+        @apply overflow-x-auto rounded-xl bg-slate-950 p-4 text-sm leading-relaxed text-slate-100;
+        overflow-wrap: normal;
+    }
+
+    .quiz-markdown :not(pre) > code {
+        @apply rounded bg-slate-200/70 px-1 py-0.5 text-sm;
+    }
+
+    .quiz-markdown :where(th, td) {
+        @apply border border-slate-300 px-3 py-1.5 text-start;
+    }
+
+    .quiz-markdown th {
+        @apply bg-slate-100 font-semibold;
+    }
+
+    .quiz-markdown hr {
+        @apply border-slate-300;
+    }
+}
+
