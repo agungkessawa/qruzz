@@ -49,3 +49,18 @@ test('the provisioning command saves an admin with a hashed password', function 
     expect($admin->is_admin)->toBeTrue();
     expect(Hash::check($password, $admin->password))->toBeTrue();
 });
+
+test('the provisioning command accepts an inline password without prompting', function () {
+    $password = 'example-test-password';
+
+    $this->artisan('qruzz:create-admin', [
+        'email' => 'admin@example.test',
+        'name' => 'Admin Demo',
+        'password' => $password,
+        '--no-interaction' => true,
+    ])->assertSuccessful();
+
+    $admin = User::where('email', 'admin@example.test')->sole();
+    expect($admin->is_admin)->toBeTrue();
+    expect(Hash::check($password, $admin->password))->toBeTrue();
+});

@@ -11,13 +11,15 @@ use Illuminate\Validation\Rule;
 
 class CreateAdmin extends Command
 {
-    protected $signature = 'qruzz:create-admin {email} {name}';
+    protected $signature = 'qruzz:create-admin {email} {name} {password?}';
 
-    protected $description = 'Create a QRuzz administrator with a password entered privately';
+    protected $description = 'Create a QRuzz administrator with an optional password argument';
 
     public function handle(): int
     {
-        if (! $this->input->isInteractive()) {
+        $inlinePassword = $this->argument('password');
+
+        if ($inlinePassword === null && ! $this->input->isInteractive()) {
             $this->error('Run this command interactively to enter the password privately.');
 
             return self::FAILURE;
@@ -37,7 +39,7 @@ class CreateAdmin extends Command
             return self::FAILURE;
         }
 
-        $password = $this->secret('Password (at least 12 characters)', fallback: false);
+        $password = $inlinePassword ?? $this->secret('Password (at least 12 characters)', fallback: false);
 
         if (! is_string($password) || Str::length($password) < 12 || strlen($password) > 72 || str_contains($password, "\0")) {
             $this->error('Use a password with at least 12 characters and at most 72 bytes.');
@@ -45,7 +47,7 @@ class CreateAdmin extends Command
             return self::FAILURE;
         }
 
-        if ($password !== $this->secret('Confirm password', fallback: false)) {
+        if ($inlinePassword === null && $password !== $this->secret('Confirm password', fallback: false)) {
             $this->error('Passwords do not match.');
 
             return self::FAILURE;
