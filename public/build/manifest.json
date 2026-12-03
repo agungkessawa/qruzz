@@ -1,0 +1,26 @@
+{
+  "resources/css/app.css": {
+    "file": "assets/app-D9It_aqX.css",
+    "name": "app",
+    "names": [
+      "app.css"
+    ],
+    "src": "resources/css/app.css",
+    "isEntry": true
+  },
+  "resources/js/app.js": {
+    "file": "assets/app-BeGUDdZE.js",
+    "name": "app",
+    "src": "resources/js/app.js",
+    "isEntry": true,
+    "dynamicImports": [
+      "resources/js/live-game.js"
+    ]
+  },
+  "resources/js/live-game.js": {
+    "file": "assets/live-game-B98_aS-5.js",
+    "name": "live-game",
+    "src": "resources/js/live-game.js",
+    "isDynamicEntry": true
+  }
+}
