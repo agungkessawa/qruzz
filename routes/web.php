@@ -42,6 +42,7 @@ Route::prefix('join/{game:join_code}')->where(['game' => '[0-9A-HJKMNP-TV-Z]{26}
     Route::post('/', [LiveGamePlayerController::class, 'join'])->middleware('throttle:live-game-join')->name('join.store');
     Route::get('/play', [LiveGamePlayerController::class, 'show'])->name('player.show');
     Route::get('/state', [LiveGamePlayerController::class, 'state'])->name('player.state');
+    Route::get('/image', [LiveGamePlayerController::class, 'image'])->name('player.image');
     Route::post('/answer', [LiveGamePlayerController::class, 'answer'])->name('player.answer');
 });
 

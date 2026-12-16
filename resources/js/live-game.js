@@ -26,6 +26,29 @@ $('[data-live-game]').each(function () {
 
     const find = (selector) => room.find(selector);
 
+    const questionPanel = find('[data-question-panel]');
+    let loadedQuestion = questionPanel.children().length ? state.question_number : 0;
+    let requestedStart = 0;
+
+    room.filter('[data-live-game="projector"]').find('[data-host-action]').on('submit', function (event) {
+        event.preventDefault();
+        const form = $(this);
+        const button = form.find('button').prop('disabled', true);
+        form.find('[data-action-error]').prop('hidden', true);
+        $.ajax({
+            url: form.attr('action'),
+            method: 'POST',
+            data: form.serialize(),
+            dataType: 'json',
+            timeout: 6500,
+        }).fail(() => {
+            form.find('[data-action-error]').prop('hidden', false);
+        }).always(() => {
+            button.prop('disabled', false);
+            schedulePoll(0);
+        });
+    });
+
     function text(selector, value) {
         const element = find(selector);
         if (element.text() !== String(value)) {
@@ -53,6 +76,11 @@ $('[data-live-game]').each(function () {
         text('[data-joined]', state.joined);
         text('[data-answered]', state.answered);
 
+        renderControls(phase);
+        renderPlayers(phase);
+    }
+
+    function renderControls(phase) {
         const hasNext = state.question_number < state.question_count;
         const actions = {
             start: phase === 'lobby' && state.joined > 0,
@@ -65,9 +93,14 @@ $('[data-live-game]').each(function () {
         for (const [action, visible] of Object.entries(actions)) {
             const form = find('[data-host-action="' + action + '"]');
             form.prop('hidden', !visible);
+            if (!visible) {
+                form.find('[data-action-error]').prop('hidden', true);
+            }
             form.find('[name="question_number"]').val(state.question_number);
         }
+    }
 
+    function renderPlayers(phase) {
         const listKey = JSON.stringify([phase, state.players]);
         if (listKey === hostListKey) {
             return;
@@ -95,6 +128,7 @@ $('[data-live-game]').each(function () {
     }
 
     function renderProjector(phase) {
+        renderControls(phase);
         const revealed = state.correct_option !== undefined;
         find('[data-lobby-panel]').prop('hidden', phase !== 'lobby');
         find('[data-question-panel]').prop('hidden', !revealed && phase !== 'question' && phase !== 'closed');
@@ -121,16 +155,25 @@ $('[data-live-game]').each(function () {
 
         for (const player of state.leaderboard) {
             const row = $('<li>').addClass('flex items-center justify-between gap-4 py-2');
-            $('<span>').text(player.rank + '. ' + player.name).appendTo(row);
+            $('<span>').addClass('min-w-0 wrap-anywhere').text(player.rank + '. ' + player.name).appendTo(row);
             $('<strong>').addClass('tabular-nums').text(player.speed_score).appendTo(row);
             board.append(row);
         }
     }
 
     function renderPlayer(phase) {
-        const canAnswer = phase === 'question' && !confirmedAnswer && !sessionLost;
+        const ready = !questionPanel.length || loadedQuestion === state.question_number;
+        questionPanel.prop('hidden', sessionLost || !ready || !['question', 'closed', 'revealed'].includes(phase));
+        if (!ready && phase === 'question' && requestedStart !== state.question_number && !polling) {
+            requestedStart = state.question_number;
+            schedulePoll(0);
+        }
+        const canAnswer = ready && phase === 'question' && !confirmedAnswer && !sessionLost;
         find('[data-answer-form]').prop('hidden', !canAnswer);
         find('[data-answer-choice]').prop('disabled', !canAnswer || pendingQuestion === state.question_number);
+        questionPanel.find('[data-answer-choice]').attr('aria-pressed', function () {
+            return this.value === confirmedAnswer ? 'true' : 'false';
+        });
         const feedback = confirmedAnswer ? 'Jawaban ' + confirmedAnswer + ' tersimpan.' : answerError;
         find('[data-answer-feedback]').prop('hidden', !feedback);
         text('[data-answer-feedback]', feedback);
@@ -182,7 +225,7 @@ $('[data-live-game]').each(function () {
             url: stateUrl,
             dataType: 'json',
             timeout: 6500,
-            data: role === 'projector' ? { known_question: state.question_number } : undefined,
+            data: questionPanel.length ? { known_question: loadedQuestion } : undefined,
         }).done((next) => {
             const receivedAt = performance.now();
             clock = { serverTime: next.server_now + Math.min((receivedAt - sentAt) / 2, 250), sampledAt: receivedAt };
@@ -192,8 +235,9 @@ $('[data-live-game]').each(function () {
                 answerError = '';
             }
 
-            if (role === 'projector' && next.question_html !== undefined) {
-                find('[data-question-panel]').html(next.question_html);
+            if (next.question_html !== undefined) {
+                questionPanel.html(next.question_html);
+                loadedQuestion = next.question_number;
             }
 
             state = next;

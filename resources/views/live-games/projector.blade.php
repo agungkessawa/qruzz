@@ -26,6 +26,17 @@
                 <p data-question-progress class="text-sm font-semibold text-slate-600"></p>
                 <p data-game-status class="text-xl font-semibold text-slate-700" aria-live="polite"></p>
             </div>
+            @can('host-live-game', $game)
+                @foreach (['close' => 'Tutup jawaban', 'reveal' => 'Tampilkan hasil', 'next' => 'Pertanyaan berikutnya →'] as $action => $label)
+                    <form method="POST" action="{{ route('live-games.host.update', $game) }}" data-host-action="{{ $action }}" hidden>
+                        @csrf
+                        <input type="hidden" name="action" value="{{ $action }}">
+                        <input type="hidden" name="question_number" value="{{ $game->question_number }}">
+                        <x-button>{{ $label }}</x-button>
+                        <p data-action-error role="alert" hidden class="mt-2 text-red-700">Tindakan gagal. Coba lagi.</p>
+                    </form>
+                @endforeach
+            @endcan
             <span data-game-timer hidden class="rounded-xl bg-slate-900 px-5 py-2 font-mono text-3xl text-white tabular-nums sm:text-5xl"></span>
         </div>
         <p role="status" data-connection-status class="mb-3 text-sm text-amber-800" hidden></p>

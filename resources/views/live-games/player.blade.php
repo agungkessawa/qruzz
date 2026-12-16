@@ -13,16 +13,26 @@
             <p data-connection-status role="status" class="mt-2 text-sm text-amber-800" hidden></p>
             <a data-rejoin-link href="{{ route('live-games.join', $game->join_code) }}" class="mt-2 inline-block text-sm font-semibold text-red-700 underline" hidden>Masuk kembali</a>
 
-            <form method="POST" action="{{ route('live-games.player.answer', $game->join_code) }}" data-answer-form hidden class="mt-5">
-                @csrf
-                <div class="grid grid-cols-2 gap-3">
-                    @foreach (\App\Models\QuizQuestion::OPTIONS as $option)
-                        <button type="submit" name="choice" value="{{ $option }}" data-answer-choice="{{ $option }}" aria-label="Pilih jawaban {{ $option }}"
-                            class="min-h-18 rounded-xl border border-red-700 bg-white text-2xl font-semibold text-red-700 hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 disabled:opacity-60">
-                            {{ $option }}
-                        </button>
-                    @endforeach
+            @if ($game->question['show_questions'] ?? false)
+                <div data-question-panel hidden class="mt-5 space-y-4">
+                    @if ($game->showsPlayerQuestion($state['phase']))
+                        @include('live-games.question', ['question' => $game->questionAt($game->question_number), 'forPlayer' => true])
+                    @endif
                 </div>
+            @endif
+
+            <form id="answer-form" method="POST" action="{{ route('live-games.player.answer', $game->join_code) }}" data-answer-form hidden class="mt-5">
+                @csrf
+                @unless ($game->question['show_questions'] ?? false)
+                    <div class="grid grid-cols-2 gap-3">
+                        @foreach (\App\Models\QuizQuestion::OPTIONS as $option)
+                            <button type="submit" name="choice" value="{{ $option }}" data-answer-choice="{{ $option }}" aria-label="Pilih jawaban {{ $option }}"
+                                class="min-h-18 rounded-xl border border-red-700 bg-white text-2xl font-semibold text-red-700 hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 disabled:opacity-60">
+                                {{ $option }}
+                            </button>
+                        @endforeach
+                    </div>
+                @endunless
             </form>
 
             <p data-answer-feedback class="mt-4 text-sm font-semibold" aria-live="polite" hidden></p>

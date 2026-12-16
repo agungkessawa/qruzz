@@ -57,6 +57,45 @@ test('an admin opens a lobby with a roster and ordered question snapshots', func
         ->assertDontSee('Keluar');
 });
 
+test('room settings override only the snapshots and show the current question once play begins', function () {
+    $this->freezeTime();
+    Storage::fake('local');
+    Storage::disk('local')->put('diagram.png', 'image');
+    $class = CourseClass::factory()->create();
+    $student = Student::factory()->create(['nim' => '001234']);
+    Enrollment::factory()->create(['course_class_id' => $class->id, 'student_id' => $student->id]);
+    $quiz = QuizTemplate::factory()->create();
+    $first = QuizQuestion::factory()->create([
+        'quiz_template_id' => $quiz->id, 'position' => 1, 'prompt' => 'Kode **pertama**', 'duration_seconds' => 10, 'image_path' => 'diagram.png',
+    ]);
+    QuizQuestion::factory()->create(['quiz_template_id' => $quiz->id, 'position' => 2, 'prompt' => 'Soal rahasia']);
+    $room = ['course_class_id' => $class->id, 'quiz_template_id' => $quiz->id];
+    $this->actingAs(User::factory()->admin()->create());
+    $this->post(route('live-games.host.store'), $room + ['duration_seconds' => 301, 'show_questions' => 'yes'])
+        ->assertSessionHasErrors(['duration_seconds', 'show_questions']);
+    $this->post(route('live-games.host.store'), $room + ['duration_seconds' => 45, 'show_questions' => '1'])->assertRedirect();
+    $game = LiveGame::sole();
+    expect($first->refresh()->duration_seconds)->toBe(10);
+    expect($game->questionAt(2)['duration_seconds'])->toBe(45);
+    $player = route('live-games.player.state', $game->join_code);
+    $image = route('live-games.player.image', [$game->join_code, 'question' => 1]);
+    $this->post(route('live-games.join.store', $game->join_code), ['nim' => $student->nim])->assertRedirect();
+    $this->getJson($player)->assertOk()->assertJsonMissingPath('question_html');
+    $this->post(route('live-games.host.update', $game), ['action' => 'start', 'question_number' => 1])->assertRedirect();
+    $game->refresh();
+    expect($game->ends_at_ms - $game->starts_at_ms)->toBe(45000);
+    $this->getJson($player)->assertOk()->assertJsonMissingPath('question_html');
+    $this->get($image)->assertNotFound();
+    $this->travel(6)->seconds();
+    $payload = $this->getJson($player)->assertOk()->assertJsonMissingPath('correct_option');
+    expect($payload->json('question_html'))->toContain('<strong>pertama</strong>', $image, 'form="answer-form"', 'data-answer-choice="B"')->not->toContain('Soal rahasia', $game->projector_code);
+    $this->get($image)->assertOk()->assertStreamed();
+    $this->get(route('live-games.player.show', $game->join_code))->assertOk()->assertSee('<strong>pertama</strong>', false)
+        ->assertSee('aria-labelledby="letter-B choice-B"', false)
+        ->assertDontSee('Pilih jawaban B');
+    $this->getJson($player.'?known_question=1')->assertJsonMissingPath('question_html');
+});
+
 test('the host advances after each reveal and both scores accumulate across questions', function () {
     $anchor = Carbon::parse('2026-12-02 10:00:00')->toImmutable();
     $this->travelTo($anchor);
@@ -95,7 +134,9 @@ test('the host advances after each reveal and both scores accumulate across ques
         ->assertJsonMissingPath('question_html');
     $this->get($results)->assertNotFound();
 
-    $this->post($control, ['action' => 'next', 'question_number' => 1])->assertRedirect();
+    $this->get(route('live-games.projector.show', $game->projector_code))->assertOk()
+        ->assertSee('Tutup jawaban')->assertSee('Tampilkan hasil')->assertSee('Pertanyaan berikutnya');
+    $this->postJson($control, ['action' => 'next', 'question_number' => 1])->assertNoContent();
     $this->getJson($hostState)->assertOk()->assertJsonPath('answered', 0)->assertJsonPath('question_number', 2);
     $this->getJson($player)->assertOk()->assertJsonPath('question_number', 2)->assertJsonPath('answer', null)
         ->assertJsonMissingPath('speed_score')->assertJsonMissingPath('question_html');
@@ -170,10 +211,12 @@ test('the projector retains a copied image after the template question changes',
 test('only the room host can control the game', function () {
     $game = LiveGame::factory()->create();
 
+    $this->get(route('live-games.projector.show', $game->projector_code))->assertOk()->assertDontSee('data-host-action');
     $this->post(route('live-games.host.update', $game), ['action' => 'finish'])->assertRedirectToRoute('login');
     $this->actingAs(User::factory()->admin()->create())
         ->post(route('live-games.host.update', $game), ['action' => 'finish'])->assertForbidden();
     $this->getJson(route('live-games.host.state', $game))->assertForbidden();
+    $this->get(route('live-games.projector.show', $game->projector_code))->assertOk()->assertDontSee('data-host-action');
 
     expect($game->fresh()->state)->toBe('lobby');
 });
@@ -233,6 +276,7 @@ test('the host schedules, closes and reveals one question and answer retries sta
     $game = LiveGame::factory()->create(['host_id' => $host->id]);
     $secret = 'first-answer-token';
     $participant = LiveGameParticipant::factory()->create([
+        'student_name' => 'Rani Putri Lestari',
         'live_game_id' => $game->id, 'session_token' => hash('sha256', $secret),
     ]);
     $this->actingAs($host)->withSession(['live_player' => ['game_id' => $game->id, 'id' => $participant->id, 'token' => $secret]]);
@@ -261,7 +305,7 @@ test('the host schedules, closes and reveals one question and answer retries sta
     $this->post($control, ['action' => 'reveal'])->assertRedirectToRoute('live-games.host.show', $game);
     $this->getJson($screen)->assertOk()->assertJsonPath('correct_option', 'A')
         ->assertJsonPath('leaderboard.0.speed_score', 175)
-        ->assertJsonPath('leaderboard.0.name', $participant->publicName())
+        ->assertJsonPath('leaderboard.0.name', 'Rani Putri Lestari')
         ->assertJsonMissingPath('leaderboard.0.pure_score')->assertJsonMissingPath('leaderboard.0.nim');
     $this->getJson($state)->assertOk()->assertJsonPath('speed_score', 175)->assertJsonMissingPath('pure_score');
     $this->post($control, ['action' => 'finish'])->assertRedirectToRoute('live-games.host.show', $game);

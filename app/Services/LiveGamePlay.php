@@ -17,13 +17,13 @@ use Throwable;
 
 class LiveGamePlay
 {
-    public function create(User $host, int $classId, int $quizId): LiveGame
+    public function create(User $host, int $classId, int $quizId, ?int $durationSeconds = null, bool $showQuestions = false): LiveGame
     {
         $joinCode = (string) Str::ulid();
         $snapshotImages = [];
 
         try {
-            return DB::transaction(function () use ($host, $classId, $quizId, $joinCode, &$snapshotImages): LiveGame {
+            return DB::transaction(function () use ($host, $classId, $quizId, $durationSeconds, $showQuestions, $joinCode, &$snapshotImages): LiveGame {
                 $courseClass = CourseClass::query()->findOrFail($classId);
                 $quiz = QuizTemplate::query()->lockForUpdate()->findOrFail($quizId);
                 $questions = $quiz->questions()->orderBy('position')->get();
@@ -53,7 +53,11 @@ class LiveGamePlay
                         }
                     }
 
-                    $snapshots[] = [...$question->only(['prompt', 'options', 'correct_option', 'duration_seconds', 'image_alt']), 'image_path' => $snapshotImage];
+                    $snapshots[] = [...$question->only(['prompt', 'options', 'correct_option', 'image_alt']),
+                        'duration_seconds' => $durationSeconds ?? $question->duration_seconds,
+                        'show_questions' => $showQuestions,
+                        'image_path' => $snapshotImage,
+                    ];
                 }
 
                 $firstQuestion = array_shift($snapshots);

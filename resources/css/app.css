@@ -38,12 +38,18 @@
     }
 
     .quiz-markdown pre {
-        @apply overflow-x-auto rounded-xl bg-slate-950 p-4 text-sm leading-relaxed text-slate-100;
+        @apply overflow-x-auto rounded-xl bg-slate-950 p-4 leading-relaxed text-slate-100;
         overflow-wrap: normal;
     }
 
     .quiz-markdown :not(pre) > code {
-        @apply rounded bg-slate-200/70 px-1 py-0.5 text-sm;
+        @apply rounded bg-slate-200/70 px-1 py-0.5;
+    }
+
+    .quiz-markdown pre,
+    .quiz-markdown code {
+        font-size: 1em;
+        tab-size: 4;
     }
 
     .quiz-markdown :where(th, td) {

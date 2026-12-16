@@ -31,7 +31,7 @@ class LiveGame extends Model
         return $this->hasMany(LiveGameParticipant::class);
     }
 
-    /** @return array{prompt: string, options: array<string, string>, correct_option: string, duration_seconds: int, image_path: ?string, image_alt: ?string}|null */
+    /** @return array{prompt: string, options: array<string, string>, correct_option: string, duration_seconds: int, show_questions?: bool, image_path: ?string, image_alt: ?string}|null */
     public function questionAt(int $number): ?array
     {
         return $number === 1 ? $this->question : ($this->following_questions[$number - 2] ?? null);
@@ -51,6 +51,12 @@ class LiveGame extends Model
     protected function completedBy(Builder $query, User $host): void
     {
         $query->where('host_id', $host->id)->where('state', 'finished')->whereNotNull('revealed_at_ms');
+    }
+
+    public function showsPlayerQuestion(string $phase): bool
+    {
+        return ($this->questionAt($this->question_number)['show_questions'] ?? false)
+            && in_array($phase, ['question', 'closed', 'revealed'], true);
     }
 
     public function phase(int $nowMs): string

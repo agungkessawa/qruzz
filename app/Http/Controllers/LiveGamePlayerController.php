@@ -11,7 +11,9 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class LiveGamePlayerController extends Controller
 {
@@ -64,7 +66,32 @@ class LiveGamePlayerController extends Controller
         $participant = $this->participant($request, $game);
         abort_if($participant === null, 404);
 
-        return response()->json($state->player($game, $participant), headers: ['Cache-Control' => 'no-store']);
+        $payload = $state->player($game, $participant);
+        if ($game->showsPlayerQuestion($payload['phase']) && $request->integer('known_question') !== $game->question_number) {
+            $payload['question_html'] = view('live-games.question', [
+                'game' => $game,
+                'question' => $game->questionAt($game->question_number),
+                'forPlayer' => true,
+            ])->render();
+        }
+
+        return response()->json($payload, headers: ['Cache-Control' => 'no-store']);
+    }
+
+    public function image(Request $request, LiveGame $game): StreamedResponse
+    {
+        abort_unless($this->participant($request, $game) !== null
+            && $game->showsPlayerQuestion($game->phase(now()->getTimestampMs()))
+            && $request->integer('question') === $game->question_number, 404);
+
+        $path = $game->questionAt($game->question_number)['image_path'] ?? null;
+        $disk = Storage::disk('local');
+        abort_if($path === null || ! $disk->exists($path), 404);
+
+        return $disk->response($path, headers: [
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 
     public function answer(Request $request, LiveGame $game, LiveGamePlay $play): JsonResponse|RedirectResponse

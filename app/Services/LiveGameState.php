@@ -88,7 +88,7 @@ class LiveGameState
                     $previousScore = $score;
                 }
 
-                return ['rank' => $rank, 'name' => $participant->publicName(), 'speed_score' => $score];
+                return ['rank' => $rank, 'name' => $participant->student_name, 'speed_score' => $score];
             })->all();
     }
 }

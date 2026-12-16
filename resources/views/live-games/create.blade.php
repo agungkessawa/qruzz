@@ -45,6 +45,18 @@
                     </select>
                     @error('quiz_template_id')<p class="mt-2 text-sm text-red-700">{{ $message }}</p>@enderror
                 </div>
+                <div>
+                    <label for="duration_seconds" class="mb-2 block text-sm font-semibold">Waktu per soal (detik)</label>
+                    <input id="duration_seconds" type="number" name="duration_seconds" min="1" max="300" value="{{ old('duration_seconds') }}"
+                        placeholder="Ikuti waktu dari template" class="min-h-11 w-full rounded-lg border border-slate-300 px-3">
+                    <p class="mt-2 text-sm text-slate-600">Isi 1–300 detik untuk semua soal di ruang ini, atau kosongkan agar setiap soal mengikuti template.</p>
+                    @error('duration_seconds')<p class="mt-2 text-sm text-red-700">{{ $message }}</p>@enderror
+                </div>
+                <label class="flex items-start gap-3 text-sm font-semibold">
+                    <input type="checkbox" name="show_questions" value="1" @checked(old('show_questions')) class="size-5 shrink-0 accent-red-700">
+                    Tampilkan soal dan pilihan jawaban di perangkat peserta
+                </label>
+                @error('show_questions')<p class="text-sm text-red-700">{{ $message }}</p>@enderror
                 @error('room')<p role="alert" class="text-sm text-red-700">{{ $message }}</p>@enderror
                 <x-button>Buka lobi</x-button>
             </form>
